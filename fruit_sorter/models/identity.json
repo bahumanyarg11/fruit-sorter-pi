@@ -1,0 +1,168 @@
+{
+  "classes": [
+    "apple",
+    "plant",
+    "potato",
+    "stone"
+  ],
+  "architecture": "mobilenet",
+  "frozen_export_parity": {
+    "validation_examples": 32,
+    "max_absolute_logit_error": 6.67572021484375e-05
+  },
+  "best_validation_macro_f1": 0.9724310911432335,
+  "test": {
+    "metrics": {
+      "apple": {
+        "precision": 0.996875,
+        "recall": 1.0,
+        "f1-score": 0.9984350547730829,
+        "support": 957.0
+      },
+      "plant": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 38.0
+      },
+      "potato": {
+        "precision": 1.0,
+        "recall": 0.9894366197183099,
+        "f1-score": 0.9946902654867257,
+        "support": 568.0
+      },
+      "stone": {
+        "precision": 0.8125,
+        "recall": 1.0,
+        "f1-score": 0.896551724137931,
+        "support": 13.0
+      },
+      "accuracy": 0.9961928934010152,
+      "macro avg": {
+        "precision": 0.95234375,
+        "recall": 0.9973591549295775,
+        "f1-score": 0.9724192610994349,
+        "support": 1576.0
+      },
+      "weighted avg": {
+        "precision": 0.996555758248731,
+        "recall": 0.9961928934010152,
+        "f1-score": 0.9962827351701101,
+        "support": 1576.0
+      }
+    },
+    "confusion": [
+      [
+        957,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        38,
+        0,
+        0
+      ],
+      [
+        3,
+        0,
+        562,
+        3
+      ],
+      [
+        0,
+        0,
+        0,
+        13
+      ]
+    ]
+  },
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_seconds": 6.24971353900014,
+      "validation_macro_f1": 0.9081579475966063,
+      "train_images_per_second": 619.5483962324873
+    },
+    {
+      "epoch": 2,
+      "train_seconds": 3.4600883909999993,
+      "validation_macro_f1": 0.836536569391211,
+      "train_images_per_second": 1119.0465567502322
+    },
+    {
+      "epoch": 3,
+      "train_seconds": 3.4154693899999984,
+      "validation_macro_f1": 0.8441068274715327,
+      "train_images_per_second": 1133.6655545315843
+    },
+    {
+      "epoch": 4,
+      "train_seconds": 3.476484285999959,
+      "validation_macro_f1": 0.9724310911432335,
+      "train_images_per_second": 1113.768877251311
+    },
+    {
+      "epoch": 5,
+      "train_seconds": 3.5184796519999963,
+      "validation_macro_f1": 0.9583303136144542,
+      "train_images_per_second": 1100.4753140462396
+    },
+    {
+      "epoch": 6,
+      "train_seconds": 3.404465524999978,
+      "validation_macro_f1": 0.9538131455624522,
+      "train_images_per_second": 1137.3297721967754
+    },
+    {
+      "epoch": 7,
+      "train_seconds": 3.455204191999883,
+      "validation_macro_f1": 0.9686396553212038,
+      "train_images_per_second": 1120.628415815528
+    },
+    {
+      "epoch": 8,
+      "train_seconds": 3.4617698360000304,
+      "validation_macro_f1": 0.6737474854607071,
+      "train_images_per_second": 1118.50301534604
+    },
+    {
+      "epoch": 9,
+      "train_seconds": 3.4594164009999986,
+      "validation_macro_f1": 0.9374352208916853,
+      "train_images_per_second": 1119.2639310147047
+    },
+    {
+      "epoch": 10,
+      "train_seconds": 3.4136580320000576,
+      "validation_macro_f1": 0.9657879320445226,
+      "train_images_per_second": 1134.2671010696993
+    },
+    {
+      "epoch": 11,
+      "train_seconds": 3.4701906089999284,
+      "validation_macro_f1": 0.8878881744149395,
+      "train_images_per_second": 1115.7888531995852
+    },
+    {
+      "epoch": 12,
+      "train_seconds": 3.4382289400000445,
+      "validation_macro_f1": 0.8575398418963119,
+      "train_images_per_second": 1126.1611915813698
+    }
+  ],
+  "device": "Tesla T4",
+  "torch": "2.11.0+cu130",
+  "opencv": "4.14.0",
+  "global_batch": 128,
+  "world_size": 2,
+  "mixed_precision": true,
+  "seed": 34,
+  "split_sizes": {
+    "train": 3872,
+    "validation": 1576,
+    "test": 1576
+  },
+  "manifest_sha256": "ebab22eeca0b6aa6483c7b2ce841d0144a1973bfff74454da29418afe96ceb77"
+}

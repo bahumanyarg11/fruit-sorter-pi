@@ -1,0 +1,18 @@
+{
+  "apple_condition": {
+    "architecture": "mobilenet",
+    "validation_macro_f1": 0.9834880636604775
+  },
+  "apple_maturity": {
+    "architecture": "mobilenet",
+    "validation_macro_f1": 0.9319549822892969
+  },
+  "identity": {
+    "architecture": "mobilenet",
+    "validation_macro_f1": 0.9724310911432335
+  },
+  "potato_condition": {
+    "architecture": "mobilenet",
+    "validation_macro_f1": 0.9939676349205043
+  }
+}

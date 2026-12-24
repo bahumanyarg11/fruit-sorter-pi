@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fruit Finder</title>
+<style>
+:root{--ink:#17211b;--soft:#5d6b62;--line:#dbe2dc;--bg:#f3f6f2;--card:#fff;--good:#1f8a4c;--warn:#b36b00;--bad:#c8321f;--stone:#4b5a6b;--other:#7a8580;--wait:#7a8580}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:20px;margin:0;flex:1}#live{font-size:14px;color:var(--soft)}#live b{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--other);margin-right:6px}#live.on b{background:var(--good)}#live.off b{background:var(--bad)}
+button,.btn{font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}.btn.main{background:var(--ink);color:#fff;border-color:var(--ink)}button:focus-visible,.btn:focus-within{outline:3px solid #8fc7a5}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:20px;padding:20px 24px;max-width:1500px;margin:auto;align-items:start}
+#view{position:relative;background:#101612;border-radius:12px;overflow:hidden;aspect-ratio:4/3}canvas{width:100%;height:100%;display:block;object-fit:contain}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;font-size:18px}
+#msg:empty{display:none}.bar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:14px;color:var(--soft)}.bar label{display:flex;gap:8px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:20px}
+#now h2{font-size:16px;margin:0;color:var(--soft);font-weight:600;text-transform:capitalize}#word{font-size:44px;font-weight:800;line-height:1.1;margin:2px 0 4px}#note{color:var(--soft);min-height:1.45em}
+.p{display:grid;grid-template-columns:86px 1fr 44px;gap:10px;align-items:center;font-size:14px;margin-top:8px}.p i{height:9px;border-radius:5px;background:#e6ebe7;overflow:hidden}.p i b{display:block;height:100%;background:var(--ink)}.p span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.grp{font-weight:600;font-size:14px;margin-top:16px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.nums b{display:block;font-size:30px;font-variant-numeric:tabular-nums}.nums span{font-size:14px;color:var(--soft)}
+h3{font-size:16px;margin:0;flex:1}.row{display:flex;align-items:center;gap:12px}.row button{padding:5px 12px;font-size:14px}
+ul{list-style:none;margin:12px 0 0;padding:0;max-height:340px;overflow:auto}li{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}li img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#e6ebe7}li div{flex:1}li small{color:var(--soft);display:block}li b{text-transform:capitalize}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.stone{color:var(--stone)}.other,.wait{color:var(--other)}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px}header{padding:12px}#word{font-size:36px}}
+</style></head><body>
+<header><h1>Fruit Finder</h1><span id="live"><b></b><span>Connecting</span></span>
+<button id="back" hidden>Back to camera</button><label class="btn main">Try a photo<input id="file" type="file" accept="image/*" hidden></label></header>
+<main><section><div id="view"><canvas id="c" width="640" height="480"></canvas><div id="msg">Connecting to the camera</div></div>
+<div class="bar"><label>Sensitivity <input id="conf" type="range" min="0.2" max="0.8" step="0.05"></label><label><input id="all" type="checkbox"> Show other objects</label><span id="shared"></span><span id="hot" class="bad"></span></div></section>
+<aside><div class="card" id="now"><h2 id="what">Nothing in view</h2><div id="word" class="wait">Waiting</div><div id="note">Hold an apple, potato or stone in front of the camera.</div><div id="bars"></div></div>
+<div class="card nums"><div><b id="n_apple">0</b><span>Apples</span></div><div><b id="n_potato">0</b><span>Potatoes</span></div><div><b id="n_stone">0</b><span>Stones</span></div></div>
+<div class="card"><div class="row"><h3>Seen so far</h3><button id="reset">Clear</button></div><ul id="log"></ul></div></aside></main>
+<script>
+const $=i=>document.getElementById(i),g=$('c').getContext('2d'),css=getComputedStyle(document.documentElement),col=t=>css.getPropertyValue('--'+t).trim()||'#777';
+const MAIN=['apple','potato','stone'],NICE={rot:'Rotten',scab:'Scab',healthy:'Healthy',bruise:'Bruised',mature:'Ripe',transitional:'Ripening',immature:'Unripe'};
+let after=0,photo=false,last=null;
+function draw(img,w,h,items){const c=$('c');if(c.width!=w||c.height!=h){c.width=w;c.height=h}g.drawImage(img,0,0,w,h);const k=Math.max(w,h)/640;
+ for(const o of [...items].sort((a,b)=>MAIN.includes(a.label)-MAIN.includes(b.label))){const main=MAIN.includes(o.label);if(!main&&!$('all').checked)continue;
+  const [x,y,x2,y2]=o.box,t=main?`${o.label[0].toUpperCase()+o.label.slice(1)}${o.label=='stone'?'':', '+o.v.word.toLowerCase()}`:o.label;
+  g.lineWidth=(main?4:2)*k;g.strokeStyle=col(o.v.tone);g.strokeRect(x,y,x2-x,y2-y);g.font=`${main?700:500} ${(main?18:13)*k}px system-ui,sans-serif`;
+  const tw=g.measureText(t).width+14*k,th=(main?27:20)*k,ty=y-th<0?y:y-th,tx=Math.min(Math.max(x-g.lineWidth/2,0),Math.max(w-tw,0));g.fillStyle=col(o.v.tone);g.fillRect(tx,ty,tw,th);g.fillStyle='#fff';g.textBaseline='middle';g.fillText(t,tx+7*k,ty+th/2+k)}}
+function bars(title,d){return `<div class="grp">${title}</div>`+Object.entries(d).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<div class="p"><span>${NICE[n]||n}</span><i><b style="width:${v*100}%"></b></i><span>${Math.round(v*100)}%</span></div>`).join('')}
+function panel(items){const a=items.filter(o=>MAIN.includes(o.label)).sort((p,q)=>(q.box[2]-q.box[0])*(q.box[3]-q.box[1])-(p.box[2]-p.box[0])*(p.box[3]-p.box[1])),o=a[0];
+ if(!o){$('what').textContent='Nothing in view';$('word').textContent='Waiting';$('word').className='wait';$('note').textContent=photo?'No apple, potato or stone found in this photo.':'Hold an apple, potato or stone in front of the camera.';$('bars').innerHTML='';return}
+ $('what').textContent=o.label+(a.length>1?` (nearest of ${a.length})`:'');$('word').textContent=o.v.word;$('word').className=o.v.tone;$('note').textContent=[o.v.note,`found with ${Math.round(o.score*100)}% confidence`].filter(Boolean).join(' · ');
+ $('bars').innerHTML=o.q?(o.q.ripeness?bars('Ripeness',o.q.ripeness):'')+bars('Condition',o.q.condition):''}
+function live(ok,t){$('live').className=ok?'on':'off';$('live').lastElementChild.textContent=t}
+async function loop(){for(;;){if(photo){await new Promise(r=>setTimeout(r,300));continue}
+ try{const r=await fetch('/frame?after='+after,{signal:AbortSignal.timeout(8000)}),s=JSON.parse(r.headers.get('X-State')||'{}'),b=await r.blob();if(photo)continue;after=s.n||0;
+  if(b.size){const im=await createImageBitmap(b);draw(im,im.width,im.height,s.items);im.close();$('msg').textContent='';live(true,`Live, ${s.fps} pictures a second`)}else{$('msg').textContent=s.camera;live(false,'No camera');await new Promise(r=>setTimeout(r,500))}
+  $('shared').textContent=s.shared?'Picture comes from the first dashboard, so its labels show too.':'';panel(s.items||[])}catch(e){live(false,'Not connected');$('msg').textContent='Lost the connection to the Pi. Trying again.';after=0;await new Promise(r=>setTimeout(r,1000))}}}
+async function hist(){try{const h=await(await fetch('/history')).json();for(const k of MAIN)$('n_'+k).textContent=h.count[k]||0;$('hot').textContent=h.temp>=80?`The Pi is hot (${h.temp} °C) and running slower. A fan would help.`:'';
+ if(document.activeElement!=$('conf'))$('conf').value=1-h.conf;const t=JSON.stringify(h.log);if(t!=last){last=t;$('log').innerHTML=h.log.map(e=>`<li><img alt="" src="/thumb/${e.id}?v=${e.v}"><div><b>${e.label}</b><small>${e.time}</small></div><b class="${e.tone}">${e.label=='stone'?'':e.word.toLowerCase()}</b></li>`).join('')||'<li><small>Items appear here once they have been recognised.</small></li>'}}catch(e){}setTimeout(hist,1000)}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;photo=true;$('back').hidden=false;live(true,'Checking your photo');$('msg').textContent='';
+ try{const im=await createImageBitmap(f),k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92)),res=await fetch('/photo',{method:'POST',body:b}),j=await res.json();if(!res.ok)throw Error(j.msg);draw(c,j.w,j.h,j.items);panel(j.items);live(true,'Showing your photo')}catch(x){$('msg').textContent='Could not check that photo. '+(x.message||'');live(false,'Photo failed')}};
+$('back').onclick=()=>{photo=false;after=0;$('back').hidden=true};$('reset').onclick=()=>fetch('/reset',{method:'POST'});$('conf').onchange=()=>fetch('/conf?v='+(1-$('conf').value).toFixed(2),{method:'POST'});
+loop();hist();
+</script></body></html>

@@ -1,0 +1,168 @@
+{
+  "classes": [
+    "bruise",
+    "healthy",
+    "rot",
+    "scab"
+  ],
+  "architecture": "mobilenet",
+  "frozen_export_parity": {
+    "validation_examples": 32,
+    "max_absolute_logit_error": 1.3828277587890625e-05
+  },
+  "best_validation_macro_f1": 0.9834880636604775,
+  "test": {
+    "metrics": {
+      "bruise": {
+        "precision": 0.9591836734693877,
+        "recall": 0.9215686274509803,
+        "f1-score": 0.94,
+        "support": 102.0
+      },
+      "healthy": {
+        "precision": 0.998003992015968,
+        "recall": 1.0,
+        "f1-score": 0.999000999000999,
+        "support": 500.0
+      },
+      "rot": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 200.0
+      },
+      "scab": {
+        "precision": 0.9533333333333334,
+        "recall": 0.9727891156462585,
+        "f1-score": 0.9629629629629629,
+        "support": 147.0
+      },
+      "accuracy": 0.9873551106427819,
+      "macro avg": {
+        "precision": 0.9776302497046723,
+        "recall": 0.9735894357743097,
+        "f1-score": 0.9754909904909904,
+        "support": 949.0
+      },
+      "weighted avg": {
+        "precision": 0.9873326983159764,
+        "recall": 0.9873551106427819,
+        "f1-score": 0.9872877292476872,
+        "support": 949.0
+      }
+    },
+    "confusion": [
+      [
+        94,
+        1,
+        0,
+        7
+      ],
+      [
+        0,
+        500,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        200,
+        0
+      ],
+      [
+        4,
+        0,
+        0,
+        143
+      ]
+    ]
+  },
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_seconds": 2.989619647000154,
+      "validation_macro_f1": 0.6508740069211407,
+      "train_images_per_second": 951.6260715153954
+    },
+    {
+      "epoch": 2,
+      "train_seconds": 2.570255004000046,
+      "validation_macro_f1": 0.8220235384245252,
+      "train_images_per_second": 1106.8940613177965
+    },
+    {
+      "epoch": 3,
+      "train_seconds": 2.6707333140000173,
+      "validation_macro_f1": 0.9486685169564547,
+      "train_images_per_second": 1065.2505007094771
+    },
+    {
+      "epoch": 4,
+      "train_seconds": 2.6037618749999183,
+      "validation_macro_f1": 0.9503167772398542,
+      "train_images_per_second": 1092.6498414913958
+    },
+    {
+      "epoch": 5,
+      "train_seconds": 2.666453502999957,
+      "validation_macro_f1": 0.9726033318302645,
+      "train_images_per_second": 1066.9602889377838
+    },
+    {
+      "epoch": 6,
+      "train_seconds": 2.666319076000036,
+      "validation_macro_f1": 0.9777359911136968,
+      "train_images_per_second": 1067.0140815509665
+    },
+    {
+      "epoch": 7,
+      "train_seconds": 2.6413756060001106,
+      "validation_macro_f1": 0.9832324538752517,
+      "train_images_per_second": 1077.0902833876935
+    },
+    {
+      "epoch": 8,
+      "train_seconds": 2.665658730000132,
+      "validation_macro_f1": 0.9676732959017684,
+      "train_images_per_second": 1067.2784058895113
+    },
+    {
+      "epoch": 9,
+      "train_seconds": 2.6390550339999663,
+      "validation_macro_f1": 0.9423740408260657,
+      "train_images_per_second": 1078.0373896515098
+    },
+    {
+      "epoch": 10,
+      "train_seconds": 2.623175405999973,
+      "validation_macro_f1": 0.9317718635846332,
+      "train_images_per_second": 1084.563385846272
+    },
+    {
+      "epoch": 11,
+      "train_seconds": 2.6394406580000123,
+      "validation_macro_f1": 0.9794662884285525,
+      "train_images_per_second": 1077.879887686411
+    },
+    {
+      "epoch": 12,
+      "train_seconds": 2.6504514069999914,
+      "validation_macro_f1": 0.9834880636604775,
+      "train_images_per_second": 1073.4020599231492
+    }
+  ],
+  "device": "Tesla T4",
+  "torch": "2.11.0+cu130",
+  "opencv": "4.14.0",
+  "global_batch": 128,
+  "world_size": 2,
+  "mixed_precision": true,
+  "seed": 34,
+  "split_sizes": {
+    "train": 2845,
+    "validation": 949,
+    "test": 949
+  },
+  "manifest_sha256": "ebab22eeca0b6aa6483c7b2ce841d0144a1973bfff74454da29418afe96ceb77"
+}
