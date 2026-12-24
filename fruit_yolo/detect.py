@@ -8,8 +8,8 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-FRUIT = ("apple", "potato")
-TARGETS = ("apple", "potato", "stone")
+FRUIT = ("apple", "tomato", "potato")
+TARGETS = ("apple", "tomato", "potato", "stone")
 
 
 def session(path, threads):
@@ -119,7 +119,7 @@ def same(a, b):
     return inside(a, b) or inside(b, a)
 
 
-ROT = {"apple": (0.75, 0.5), "potato": (0.8, 0.65)}      # rotten from the first number, maybe rotten from the second (webcam pictures score lower)
+ROT = {"apple": (0.75, 0.5), "tomato": (0.75, 0.5), "potato": (0.8, 0.65)}      # rotten from the first number, maybe rotten from the second (webcam pictures score lower)
 
 
 def verdict(label, q):

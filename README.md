@@ -1,10 +1,10 @@
 # Fruit sorter for the Raspberry Pi 5
 
-Finds apples, potatoes and stones with a USB webcam, judges ripeness and defects, and can push items aside with a motor-driven paddle.
+Finds apples, tomatoes, potatoes and stones with a USB webcam, judges ripeness and defects, and can push items aside with a motor-driven paddle.
 
 | Folder | What it is |
 |---|---|
-| `fruit_yolo/` | **Fruit Finder**, the newest website (port 8001). YOLO26n finds objects, MobileCLIP-S0 names them and says whether an apple is ripe, raw or rotten, and whether a potato is good or rotten. A button saves a screenshot of the result. Never moves the motor. |
+| `fruit_yolo/` | **Fruit Finder**, the newest website (port 8001). YOLO26n finds objects, MobileCLIP-S0 names them and says whether an apple or tomato is ripe, raw or rotten, and whether a potato is good or rotten. A button saves a screenshot of the result. Never moves the motor. |
 | `mac/` | Runs Fruit Finder on a Mac with the built-in webcam. |
 | `fruit_sorter/` | The first dashboard (port 8000), the quality models, and the paddle motor server (port 8765). |
 | `firmware/` | Alternative motor control with an ESP32. |
@@ -30,7 +30,7 @@ python3 -m pip install -r requirements.txt
 open mac/start_webcam.command
 ```
 
-Allow the camera when macOS asks. The page opens at `http://localhost:8001` and only that Mac can see it. Hold up an apple or potato, or a picture of one on a phone. `mac/stop_webcam.command` stops it and turns the webcam off.
+Allow the camera when macOS asks. The page opens at `http://localhost:8001` and only that Mac can see it. Hold up an apple, tomato or potato, or a picture of one on a phone. `mac/stop_webcam.command` stops it and turns the webcam off.
 
 ## Motor
 
@@ -59,10 +59,24 @@ Ripe, raw and rotten were checked separately on 21 photos from Wikimedia Commons
 
 The apple cut-off was lowered afterwards, using webcam pictures of a phone screen. The results in this table did not change.
 
+Tomatoes, on other photos from Wikimedia Commons:
+
+| Photos | Correct |
+|---|---|
+| Ripe tomatoes | 14 of 14 (main tomato in the photo) |
+| Raw (green) tomatoes | 7 of 11 (2 missed, 2 partly called apple) |
+| Rotten tomatoes, new photos | 3 of 3 |
+| Rotten tomatoes, photos also used to write the descriptions | 2 of 6 |
+
+No training was done for the ripe, raw and rotten check. MobileCLIP compares the picture with short descriptions such as "a ripe red tomato" and "a mouldy tomato", and the closest one wins. The descriptions are in `training/make_names.py`.
+
 ## Known limits
 
 - Fruit Finder has been tested on a Mac, but not yet on the Pi with the live webcam.
-- Raw means a green apple, so ripe green varieties are called raw too.
+- Raw means green, so ripe green varieties are called raw too.
+- A red tomato with only a dark spot on its base (blossom end rot) is usually called ripe.
+- Green tomatoes and green apples are sometimes mixed up.
+- Swapping one item for another in the same place without a gap can add a wrong entry to the list.
 - The potato check still makes mistakes: it has called wet new potatoes rotten and a dried-up rotten potato good.
 - Apples covered in mould can be missed.
 - `fruit_sorter/` is the 21 December version. The Pi runs a newer dashboard that is not in this repository yet.

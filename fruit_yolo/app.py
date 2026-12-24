@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fruit Finder: YOLO26n finds apples, potatoes and stones on the webcam, then ripeness is checked.
+"""Fruit Finder: YOLO26n finds apples, tomatoes, potatoes and stones on the webcam, then ripeness is checked.
 
     http://<pi-address>:8001        start: ~/fruit_yolo/start.sh   stop: ~/fruit_yolo/stop.sh
 

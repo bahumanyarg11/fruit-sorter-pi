@@ -14,7 +14,7 @@ main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:20
 #now h2{font-size:16px;margin:0;color:var(--soft);font-weight:600;text-transform:capitalize}#word{font-size:44px;font-weight:800;line-height:1.1;margin:2px 0 4px}#note{color:var(--soft);min-height:1.45em}
 .p{display:grid;grid-template-columns:86px 1fr 44px;gap:10px;align-items:center;font-size:14px;margin-top:8px}.p i{height:9px;border-radius:5px;background:#e6ebe7;overflow:hidden}.p i b{display:block;height:100%;background:var(--ink)}.p span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .grp{font-weight:600;font-size:14px;margin-top:16px}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.nums b{display:block;font-size:30px;font-variant-numeric:tabular-nums}.nums span{font-size:14px;color:var(--soft)}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}.nums b{display:block;font-size:30px;font-variant-numeric:tabular-nums}.nums span{font-size:14px;color:var(--soft)}
 h3{font-size:16px;margin:0;flex:1}.row{display:flex;align-items:center;gap:12px}.row button{padding:5px 12px;font-size:14px}
 ul{list-style:none;margin:12px 0 0;padding:0;max-height:340px;overflow:auto}li{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}li img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#e6ebe7}li div{flex:1}li small{color:var(--soft);display:block}li b{text-transform:capitalize}
 .good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.stone{color:var(--stone)}.other,.wait{color:var(--other)}
@@ -24,12 +24,12 @@ ul{list-style:none;margin:12px 0 0;padding:0;max-height:340px;overflow:auto}li{d
 <span id="said" role="status"></span><button id="shot">Take screenshot</button><button id="back" hidden>Back to camera</button><label class="btn main">Try a photo<input id="file" type="file" accept="image/*" hidden></label></header>
 <main><section><div id="view"><canvas id="c" width="640" height="480"></canvas><div id="msg">Connecting to the camera</div></div>
 <div class="bar"><label>Sensitivity <input id="conf" type="range" min="0.2" max="0.8" step="0.05"></label><label><input id="all" type="checkbox"> Show other objects</label><span id="shared"></span><span id="hot" class="bad"></span></div></section>
-<aside><div class="card" id="now"><h2 id="what">Nothing in view</h2><div id="word" class="wait">Waiting</div><div id="note">Hold an apple, potato or stone in front of the camera.</div><div id="bars"></div></div>
-<div class="card nums"><div><b id="n_apple">0</b><span>Apples</span></div><div><b id="n_potato">0</b><span>Potatoes</span></div><div><b id="n_stone">0</b><span>Stones</span></div></div>
+<aside><div class="card" id="now"><h2 id="what">Nothing in view</h2><div id="word" class="wait">Waiting</div><div id="note">Hold an apple, tomato, potato or stone in front of the camera.</div><div id="bars"></div></div>
+<div class="card nums"><div><b id="n_apple">0</b><span>Apples</span></div><div><b id="n_tomato">0</b><span>Tomatoes</span></div><div><b id="n_potato">0</b><span>Potatoes</span></div><div><b id="n_stone">0</b><span>Stones</span></div></div>
 <div class="card"><div class="row"><h3>Seen so far</h3><button id="reset">Clear</button></div><ul id="log"></ul></div></aside></main>
 <script>
 const $=i=>document.getElementById(i),g=$('c').getContext('2d'),css=getComputedStyle(document.documentElement),col=t=>css.getPropertyValue('--'+t).trim()||'#777';
-const MAIN=['apple','potato','stone'],NICE={ripe:'Ripe',raw:'Raw',rotten:'Rotten',good:'Good',rot:'Rotten',scab:'Scab',healthy:'Healthy',bruise:'Bruised',mature:'Ripe',transitional:'Ripening',immature:'Unripe'};
+const MAIN=['apple','tomato','potato','stone'],NICE={ripe:'Ripe',raw:'Raw',rotten:'Rotten',good:'Good',rot:'Rotten',scab:'Scab',healthy:'Healthy',bruise:'Bruised',mature:'Ripe',transitional:'Ripening',immature:'Unripe'};
 let after=0,photo=false,last=null,shown=[];
 function draw(img,w,h,items){shown=items;const c=$('c');if(c.width!=w||c.height!=h){c.width=w;c.height=h}g.drawImage(img,0,0,w,h);const k=Math.max(w,h)/640;
  for(const o of [...items].sort((a,b)=>MAIN.includes(a.label)-MAIN.includes(b.label))){const main=MAIN.includes(o.label);if(!main&&!$('all').checked)continue;
@@ -38,7 +38,7 @@ function draw(img,w,h,items){shown=items;const c=$('c');if(c.width!=w||c.height!
   const tw=g.measureText(t).width+14*k,th=(main?27:20)*k,ty=y-th<0?y:y-th,tx=Math.min(Math.max(x-g.lineWidth/2,0),Math.max(w-tw,0));g.fillStyle=col(o.v.tone);g.fillRect(tx,ty,tw,th);g.fillStyle='#fff';g.textBaseline='middle';g.fillText(t,tx+7*k,ty+th/2+k)}}
 function bars(title,d){return `<div class="grp">${title}</div>`+Object.entries(d).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<div class="p"><span>${NICE[n]||n}</span><i><b style="width:${v*100}%"></b></i><span>${Math.round(v*100)}%</span></div>`).join('')}
 function panel(items){const a=items.filter(o=>MAIN.includes(o.label)).sort((p,q)=>(q.box[2]-q.box[0])*(q.box[3]-q.box[1])-(p.box[2]-p.box[0])*(p.box[3]-p.box[1])),o=a[0];
- if(!o){$('what').textContent='Nothing in view';$('word').textContent='Waiting';$('word').className='wait';$('note').textContent=photo?'No apple, potato or stone found in this photo.':'Hold an apple, potato or stone in front of the camera.';$('bars').innerHTML='';return}
+ if(!o){$('what').textContent='Nothing in view';$('word').textContent='Waiting';$('word').className='wait';$('note').textContent=photo?'No apple, tomato, potato or stone found in this photo.':'Hold an apple, tomato, potato or stone in front of the camera.';$('bars').innerHTML='';return}
  $('what').textContent=o.label+(a.length>1?` (nearest of ${a.length})`:'');$('word').textContent=o.v.word;$('word').className=o.v.tone;$('note').textContent=[o.v.note,`found with ${Math.round(o.score*100)}% confidence`].filter(Boolean).join(' · ');
  $('bars').innerHTML=o.q?(o.q.ripeness?bars('Ripeness',o.q.ripeness):'')+bars('Condition',o.q.condition):''}
 function live(ok,t){$('live').className=ok?'on':'off';$('live').lastElementChild.textContent=t}
@@ -54,7 +54,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 $('shot').onclick=async()=>{if($('msg').textContent){$('said').textContent='No picture yet';return}
  const c=$('c'),k=Math.max(c.width,c.height)/640,bar=Math.round(58*k),s=document.createElement('canvas'),x=s.getContext('2d'),now=new Date(),items=shown.filter(o=>MAIN.includes(o.label));
  s.width=c.width;s.height=c.height+bar;x.fillStyle='#fff';x.fillRect(0,0,s.width,s.height);x.drawImage(c,0,0);x.fillStyle='#17211b';x.textBaseline='middle';x.font=`700 ${18*k}px system-ui,sans-serif`;
- x.fillText(items.map(o=>o.label[0].toUpperCase()+o.label.slice(1)+(o.label=='stone'?'':': '+o.v.word.toLowerCase())).join(', ')||'No apple, potato or stone found',14*k,c.height+bar*.34,s.width-28*k);
+ x.fillText(items.map(o=>o.label[0].toUpperCase()+o.label.slice(1)+(o.label=='stone'?'':': '+o.v.word.toLowerCase())).join(', ')||'No apple, tomato, potato or stone found',14*k,c.height+bar*.34,s.width-28*k);
  x.fillStyle='#5d6b62';x.font=`${13*k}px system-ui,sans-serif`;x.fillText('Fruit Finder, '+now.toLocaleString(),14*k,c.height+bar*.74,s.width-28*k);
  const png=new Promise(r=>s.toBlob(r,'image/png')),copy=navigator.clipboard&&window.ClipboardItem?navigator.clipboard.write([new ClipboardItem({'image/png':png})]).then(()=>true,()=>false):false,a=document.createElement('a'),z=n=>String(n).padStart(2,'0');
  a.href=URL.createObjectURL(await png);a.download=`fruit_${now.getFullYear()}-${z(now.getMonth()+1)}-${z(now.getDate())}_${z(now.getHours())}-${z(now.getMinutes())}-${z(now.getSeconds())}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
