@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Rebuild fruit_yolo/models/names.npz, the list of things the naming model can recognise.
+"""Rebuild fruit_yolo/models/names.npz (things the naming model can recognise) and states.npz (ripe, raw, rotten).
 
-Edit THINGS, then run (needs: pip install numpy onnxruntime tokenizers):
+Edit THINGS or STATES, then run (needs: pip install numpy onnxruntime tokenizers):
     B=https://huggingface.co/Xenova/mobileclip_s0/resolve/main
     curl -L -o text.onnx $B/onnx/text_model_int8.onnx
     curl -L -o tokenizer.json $B/tokenizer.json
@@ -26,19 +26,33 @@ THINGS = {
     "": ["a person", "a human face", "an empty hand", "clothing", "a chair", "a wall", "a window", "a laptop", "a mobile phone",
          "a room", "a cardboard box", "a blurry background", "a computer mouse", "leaves and branches", "a cat", "a building", "a flower"],
 }
+# how ripe or rotten an apple or potato looks (saved to states.npz)
+STATES = {"apple":{"rotten":["a rotten apple","a decayed apple with brown rot","a mouldy apple","an old shrivelled brown apple","an apple with a large brown rotten spot","a half-rotten apple"],
+ "ripe":["a ripe red apple","a fresh shiny apple","a fresh ripe apple","a ripe yellow and red apple","a healthy red apple"],
+ "raw":["an unripe green apple","a green apple","a raw green apple","a granny smith apple","a small unripe apple on a tree"]},
+"potato":{"rotten":["a rotten potato","a decayed potato with black rot","a mouldy potato","a potato with soft rot","a cut potato with brown rot inside","a diseased potato"],
+ "good":["a fresh potato","a clean raw potato","a healthy brown potato","a pile of fresh potatoes","a potato with soil on it","a washed yellow potato"],
+ "raw":["a green unripe potato","a potato with green skin","a potato turned green"]}}
 PHOTO = ("a photo of {}.", "a blurry webcam photo of {}.", "a close-up photo of {}.")
 
 tok, model = Tokenizer.from_file("tokenizer.json"), ort.InferenceSession("text.onnx")
-labels, rows = [], []
-for name, texts in THINGS.items():
-    for text in texts:
-        e = []
-        for p in PHOTO:
-            ids = tok.encode(p.format(text)).ids[:77]
-            z = model.run(None, {model.get_inputs()[0].name: np.array([ids + [0] * (77 - len(ids))], np.int64)})[0][0]
-            e.append(z / np.linalg.norm(z))
-        m = np.mean(e, 0)
-        labels.append(name)
-        rows.append(m / np.linalg.norm(m))
-np.savez(OUT, labels=np.array(labels), emb=np.array(rows, np.float32))
-print(f"{len(labels)} descriptions saved to {OUT}")
+
+
+def embed(text):
+    e = []
+    for p in PHOTO:
+        ids = tok.encode(p.format(text)).ids[:77]
+        z = model.run(None, {model.get_inputs()[0].name: np.array([ids + [0] * (77 - len(ids))], np.int64)})[0][0]
+        e.append(z / np.linalg.norm(z))
+    m = np.mean(e, 0)
+    return m / np.linalg.norm(m)
+
+
+def save(path, groups):
+    pairs = [(name, embed(text)) for name, texts in groups.items() for text in texts]
+    np.savez(path, labels=np.array([n for n, _ in pairs]), emb=np.array([e for _, e in pairs], np.float32))
+    print(f"{len(pairs)} descriptions saved to {path}")
+
+
+save(OUT, THINGS)
+save(OUT.with_name("states.npz"), {f"{fruit}/{state}": texts for fruit, d in STATES.items() for state, texts in d.items()})

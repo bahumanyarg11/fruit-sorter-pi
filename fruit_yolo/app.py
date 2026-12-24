@@ -23,7 +23,7 @@ from urllib.request import urlopen
 import cv2
 import numpy as np
 
-from detect import FRUIT, TARGETS, Namer, Quality, Yolo, iou, verdict
+from detect import FRUIT, SURE_WEAK, TARGETS, Namer, Yolo, find, iou, verdict
 
 HERE = Path(__file__).resolve().parent
 FIRST = "http://127.0.0.1:8000"            # the first dashboard
@@ -100,7 +100,7 @@ class Tracker:
     def __init__(self):
         self.tracks, self.next, self.log = [], 1, collections.deque(maxlen=200)
 
-    def update(self, dets, frame, namer, quality):
+    def update(self, dets, frame, namer):
         free, now = list(self.tracks), []
         for d in dets:
             t = max(free, key=lambda t: iou(t["box"], d["box"]), default=None)
@@ -112,26 +112,29 @@ class Tracker:
                 free.remove(t)
             t["hits"] += 1
             t["miss"] = 0
-            t["box"] = d["box"]
+            t["box"], t["weak"] = d["box"], d.get("weak", False)
             now.append(t)
         # naming is the slow part: at most two objects per picture, new ones first, settled ones only now and then
         for t in sorted((t for t in now if t["hits"] >= t["due"]), key=lambda t: t["named"])[:2]:
-            p = namer(frame, t["box"])
+            p, state = namer.look(frame, t["box"])
             t["p"] = {k: t["p"][k] * 0.6 + p[k] * 0.4 for k in p} if t["p"] else p
             t["named"] += 1
             changed = max(p, key=p.get) != t["label"]            # maybe swapped for something else: look again at once
             t["due"] = t["hits"] + (1 if t["named"] < 3 or changed else 8)
             label = max(t["p"], key=t["p"].get)
             t["score"] = t["p"][label]
-            if t["score"] < SURE:
+            if t["score"] < SURE or t["weak"] and not t["label"] and (label not in TARGETS or t["score"] < SURE_WEAK):
                 label = ""
             if label != t["label"]:
                 t["label"], t["q"] = label, None
                 if label and t["entry"] and t["entry"]["label"] != label:
                     t["entry"], t["id"], self.next = None, self.next, self.next + 1      # another object in the same place
+            if label in FRUIT:
+                new, old = state[label], (t["q"] or {}).get("condition")
+                if old and max(new, key=new.get) != max(old, key=old.get):       # looks different now, maybe another item: look again at once
+                    t["due"] = t["hits"] + 1
+                t["q"] = blend(t["q"], {"condition": new})
         for t in now:
-            if t["label"] in FRUIT:
-                t["q"] = blend(t["q"], quality(frame, t))
             t["v"] = verdict(t["label"], t["q"])
             if t["label"] in TARGETS and t["named"] >= 3:
                 self._record(t, frame)
@@ -159,8 +162,8 @@ def public(d):
 
 
 class Engine:
-    def __init__(self, cam, yolo, namer, quality, conf):
-        self.cam, self.yolo, self.namer, self.quality, self.conf = cam, yolo, namer, quality, conf
+    def __init__(self, cam, yolo, namer, conf):
+        self.cam, self.yolo, self.namer, self.conf = cam, yolo, namer, conf
         self.tracker, self.lock = Tracker(), threading.Lock()
         self.new, self.n, self.jpeg, self.state = threading.Condition(), 0, None, {}
         self.ms = self.fps = 0.0
@@ -186,8 +189,8 @@ class Engine:
                 continue
             last_n, t0 = n, time.monotonic()
             with self.lock:
-                dets = self.yolo(f, self.conf)
-                self.tracker.update(dets, f, self.namer, self.quality)
+                dets = find(self.yolo, f, self.conf)
+                self.tracker.update(dets, f, self.namer)
             ms = (time.monotonic() - t0) * 1000
             self.ms += (ms - self.ms) * (0.2 if self.ms else 1)
             self._publish(cv2.imencode(".jpg", f, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes())
@@ -212,15 +215,15 @@ class Engine:
             img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
         with self.lock:
             items = []
-            for d in self.yolo(img, self.conf)[:12]:
-                p = self.namer(img, d["box"])
+            for d in find(self.yolo, img, self.conf)[:12]:
+                p, state = self.namer.look(img, d["box"])
                 d["label"] = max(p, key=p.get)
                 d["score"] = p[d["label"]]
-                if d["label"] and d["score"] >= SURE:
+                if d["label"] in TARGETS and d["score"] >= SURE_WEAK if d.get("weak") else d["label"] and d["score"] >= SURE:
+                    d["q"] = {"condition": state[d["label"]]} if d["label"] in FRUIT else None
                     items.append(d)
             for i, d in enumerate(items):
                 d["id"] = i + 1
-                d["q"] = self.quality(img, d) if d["label"] in FRUIT else None
                 d["v"] = verdict(d["label"], d["q"])
         return {"w": img.shape[1], "h": img.shape[0], "items": items}
 
@@ -324,13 +327,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8001)
     ap.add_argument("--model", default=str(HERE / "models/fruit26n.onnx"))
-    ap.add_argument("--quality", default=str(HERE.parent / "fruit_sorter/models"))
     ap.add_argument("--conf", type=float, default=0.3)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--source", help="video or stream instead of the webcam")
     a = ap.parse_args()
     cv2.setNumThreads(1)
-    eng = Engine(Camera(a.source), Yolo(a.model, a.threads), Namer(Path(a.model).parent, a.threads), Quality(a.quality), a.conf)
+    eng = Engine(Camera(a.source), Yolo(a.model, a.threads), Namer(Path(a.model).parent, a.threads), a.conf)
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), handler(eng))
     srv.daemon_threads = True
     print(f"Fruit Finder on port {a.port}, model {Path(a.model).name}", flush=True)

@@ -4,10 +4,11 @@ Finds apples, potatoes and stones with a USB webcam, judges ripeness and defects
 
 | Folder | What it is |
 |---|---|
-| `fruit_yolo/` | **Fruit Finder**, the newest website (port 8001). YOLO26n finds objects, MobileCLIP-S0 names them, and the models in `fruit_sorter/models` judge apples and potatoes. Never moves the motor. |
+| `fruit_yolo/` | **Fruit Finder**, the newest website (port 8001). YOLO26n finds objects, MobileCLIP-S0 names them and says whether an apple is ripe, raw or rotten, and whether a potato is good or rotten. A button saves a screenshot of the result. Never moves the motor. |
+| `mac/` | Runs Fruit Finder on a Mac with the built-in webcam. |
 | `fruit_sorter/` | The first dashboard (port 8000), the quality models, and the paddle motor server (port 8765). |
 | `firmware/` | Alternative motor control with an ESP32. |
-| `training/` | The two YOLO26n training scripts (run on Kaggle with a T4 GPU) and the script that builds the list of names. |
+| `training/` | The two YOLO26n training scripts (run on Kaggle with a T4 GPU) and the script that builds the lists of names and states. |
 
 ## Install on the Pi
 
@@ -21,6 +22,15 @@ cd fruit-sorter-pi
 Then open `http://<pi-address>:8001`. Stop it with `~/fruit_yolo/stop.sh`. An existing `~/fruit_sorter` is left as it is.
 
 The first dashboard starts with `~/fruit_sorter/start_live.sh`. The websites have no login: use them only on a network you trust.
+
+## Try it on a Mac
+
+```bash
+python3 -m pip install -r requirements.txt
+open mac/start_webcam.command
+```
+
+Allow the camera when macOS asks. The page opens at `http://localhost:8001` and only that Mac can see it. Hold up an apple or potato, or a picture of one on a phone. `mac/stop_webcam.command` stops it and turns the webcam off.
 
 ## Motor
 
@@ -37,10 +47,24 @@ On a small set of photos also used to choose the final setup, so expect somewhat
 | Apples | 10 of 12 |
 | Other scenes without a false alarm | 15 of 16 |
 
+Ripe, raw and rotten were checked separately on 21 photos from Wikimedia Commons. An item missed altogether counts as wrong:
+
+| Photos | Correct |
+|---|---|
+| Rotten apples | 3 of 5 (the other two were missed or misnamed, not called ripe) |
+| Ripe apples | 1 of 1 |
+| Raw (green) apples | 7 of 7 |
+| Good potatoes | 6 of 7 |
+| Rotten potatoes | 0 of 1 |
+
+The apple cut-off was lowered afterwards, using webcam pictures of a phone screen. The results in this table did not change.
+
 ## Known limits
 
 - Fruit Finder has been tested on a Mac, but not yet on the Pi with the live webcam.
-- The potato rot check is unreliable: it has called clean potatoes rotten.
+- Raw means a green apple, so ripe green varieties are called raw too.
+- The potato check still makes mistakes: it has called wet new potatoes rotten and a dried-up rotten potato good.
+- Apples covered in mould can be missed.
 - `fruit_sorter/` is the 21 December version. The Pi runs a newer dashboard that is not in this repository yet.
 - `fruit_demo.py` needs a `samples/` folder of test photos, which is not included.
 
@@ -53,4 +77,4 @@ Round 2 starts from the round 1 weights. The training code for the MobileNet qua
 ## Licences
 
 - Code and the YOLO26n model: AGPL-3.0 (see `LICENSE`). The model is fine-tuned from [Ultralytics](https://ultralytics.com/license) YOLO26n.
-- `fruit_yolo/models/namer.onnx` is Apple's MobileCLIP-S0 image encoder, unmodified from the ONNX conversion at [Xenova/mobileclip_s0](https://huggingface.co/Xenova/mobileclip_s0); `names.npz` was computed with its text encoder. Apple Machine Learning Research Model is licensed under the Apple Machine Learning Research Model License Agreement: **non-commercial research use only**. See `licenses/`.
+- `fruit_yolo/models/namer.onnx` is Apple's MobileCLIP-S0 image encoder, unmodified from the ONNX conversion at [Xenova/mobileclip_s0](https://huggingface.co/Xenova/mobileclip_s0); `names.npz` and `states.npz` were computed with its text encoder. Apple Machine Learning Research Model is licensed under the Apple Machine Learning Research Model License Agreement: **non-commercial research use only**. See `licenses/`.

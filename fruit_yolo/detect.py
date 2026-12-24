@@ -1,7 +1,7 @@
-"""YOLO26n finds the objects, a small image-text model (MobileCLIP-S0) names each one, and the MobileNet models from the first dashboard judge ripeness.
+"""YOLO26n finds the objects, a small image-text model (MobileCLIP-S0) names each one and
+judges whether it is ripe, raw or rotten.
 Needs only numpy, cv2 and onnxruntime."""
 import ast
-import json
 from pathlib import Path
 
 import cv2
@@ -68,9 +68,16 @@ class Namer:
         self.names = sorted(set(z["labels"].tolist()))
         self.rows = [np.flatnonzero(z["labels"] == n) for n in self.names]
         self.emb = z["emb"]
+        s = np.load(Path(folder) / "states.npz")                            # labels like "apple/rotten"
+        pairs = [x.split("/") for x in s["labels"].tolist()]
+        self.states = {f: {k: s["emb"][[i for i, x in enumerate(pairs) if x == [f, k]]] for k in sorted({b for a, b in pairs if a == f})} for f in FRUIT}
 
     def __call__(self, bgr, box):
         """{name: probability}; the name "" means none of the listed things (hand, face, wall, ...)."""
+        return self.look(bgr, box)[0]
+
+    def look(self, bgr, box):
+        """(names, {fruit: {state: probability}}), both from one run of the model."""
         x1, y1, x2, y2 = box
         r, cx, cy = int(max(x2 - x1, y2 - y1) * 0.6), (x1 + x2) // 2, (y1 + y2) // 2
         c = bgr[max(0, cy - r):cy + r + 1, max(0, cx - r):cx + r + 1]
@@ -80,65 +87,51 @@ class Namer:
         sq[(m - h) // 2:(m - h) // 2 + h, (m - w) // 2:(m - w) // 2 + w] = c
         t = cv2.dnn.blobFromImage(cv2.resize(sq, (256, 256), interpolation=cv2.INTER_AREA), 1 / 255, swapRB=True)
         e = self.s.run(None, {"pixel_values": t.astype(np.float32)})[0][0]
-        sim = 100 * np.einsum("ij,j->i", self.emb, e / np.linalg.norm(e))
-        z = np.array([sim[i].max() for i in self.rows])
-        p = np.exp(z - z.max())
-        return dict(zip(self.names, (p / p.sum()).tolist()))
+        e = e / np.linalg.norm(e)
+        sim = 100 * np.einsum("ij,j->i", self.emb, e)
+        names = self._share(self.names, [sim[i].max() for i in self.rows])
+        return names, {f: self._share(d, [100 * np.einsum("ij,j->i", m, e).max() for m in d.values()]) for f, d in self.states.items()}
+
+    @staticmethod
+    def _share(keys, z):
+        p = np.exp(np.array(z) - max(z))
+        return dict(zip(keys, (p / p.sum()).tolist()))
 
 
-class Quality:
-    """Ripeness and rot, from the models already on the Pi (opened read-only)."""
-
-    def __init__(self, folder, threads=2):
-        self.m = {}
-        for t in ("apple_maturity", "apple_condition", "potato_condition"):
-            info = json.loads((Path(folder) / f"{t}.json").read_text())
-            self.m[t] = (session(Path(folder) / f"{t}.onnx", threads), info["classes"])
-
-    def _run(self, task, crop):
-        s, classes = self.m[task]
-        t = cv2.dnn.blobFromImage(cv2.resize(crop, (96, 96), interpolation=cv2.INTER_AREA), 1 / 255, swapRB=True)
-        z = s.run(None, {s.get_inputs()[0].name: t.astype(np.float32)})[0].ravel().astype(float)
-        e = np.exp(z - z.max())
-        return dict(zip(classes, (e / e.sum()).tolist()))
-
-    def __call__(self, bgr, o):
-        x1, y1, x2, y2 = o["box"]
-        w, h = x2 - x1, y2 - y1
-        s = int(max(w, h) * 1.25)                                           # condition photos were trained with some background
-        a, b = (x1 + x2) // 2 - s // 2, (y1 + y2) // 2 - s // 2
-        big = cv2.copyMakeBorder(bgr, s, s, s, s, cv2.BORDER_REPLICATE)
-        res = {"condition": self._run(f"{o['label']}_condition", big[b + s:b + 2 * s, a + s:a + 2 * s])}
-        if o["label"] == "apple":
-            tight = bgr[y1:y2, x1:x2].copy()
-            keep = np.zeros((h, w), np.uint8)                              # grey surround, as in the ripeness training crops
-            cv2.ellipse(keep, (w // 2, h // 2), (max(w // 2, 1), max(h // 2, 1)), 0, 0, 360, 1, -1)
-            tight[keep == 0] = 127
-            res["ripeness"] = self._run("apple_maturity", tight)
-        return res
+WEAK, SURE_WEAK, MAX_WEAK = 0.06, 0.85, 4     # faint boxes are kept only if the naming model is very sure of them
 
 
-RIPE = {"mature": ("RIPE", "good"), "transitional": ("RIPENING", "warn"), "immature": ("UNRIPE", "warn")}
+def find(yolo, bgr, conf):
+    """Normal boxes, plus a few faint ones marked weak."""
+    d = yolo(bgr, min(WEAK, conf))
+    out = [o for o in d if o["score"] >= conf]
+    for o in d[len(out):]:
+        if not any(same(o["box"], k["box"]) for k in out):
+            out.append(dict(o, weak=True))
+            if sum("weak" in k for k in out) == MAX_WEAK:
+                break
+    return out
 
 
-def verdict(label, q, sure=0.6):
+def same(a, b):
+    """One box's centre lies inside the other: most likely the same object."""
+    inside = lambda p, q: q[0] < (p[0] + p[2]) / 2 < q[2] and q[1] < (p[1] + p[3]) / 2 < q[3]
+    return inside(a, b) or inside(b, a)
+
+
+ROT = {"apple": (0.75, 0.5), "potato": (0.8, 0.65)}      # rotten from the first number, maybe rotten from the second (webcam pictures score lower)
+
+
+def verdict(label, q):
     """{word, tone, note} for one object."""
     if label not in FRUIT:
         return {"word": label.upper(), "tone": "stone" if label == "stone" else "other", "note": "not a fruit" if label == "stone" else ""}
     if not q:
         return {"word": "CHECKING", "tone": "wait", "note": ""}
-    top = lambda d: max(d.items(), key=lambda kv: kv[1])
-    c, cs = top(q["condition"])
-    if c == "rot":
-        return {"word": "ROTTEN" if cs >= sure else "MAYBE ROTTEN", "tone": "bad" if cs >= sure else "wait", "note": f"rot {cs:.0%}"}
-    # bruise and scab are often wrong on camera pictures, so for apples they are only a hint
-    marks = {"bruise": "bruise", "scab": "scab"}.get(c, "") if cs >= sure else ""
+    c = q["condition"]
+    sure, maybe = ROT[label]
+    if c["rotten"] >= maybe:
+        return {"word": "ROTTEN" if c["rotten"] >= sure else "MAYBE ROTTEN", "tone": "bad" if c["rotten"] >= sure else "wait", "note": f"rotten {c['rotten']:.0%}"}
     if label == "potato":
-        if marks:
-            return {"word": "SCAB", "tone": "bad", "note": f"scab {cs:.0%}"}
-        return {"word": "GOOD" if cs >= sure else "UNSURE", "tone": "good" if cs >= sure else "wait", "note": f"healthy {cs:.0%}" if c == "healthy" else ""}
-    r, rs = top(q["ripeness"])
-    if rs < sure:
-        return {"word": "UNSURE", "tone": "wait", "note": f"maybe {RIPE[r][0].lower()} {rs:.0%}"}
-    word, tone = RIPE[r]
-    return {"word": word, "tone": tone, "note": f"{rs:.0%}" + (f", possible {marks}" if marks else "")}
+        return {"word": "GOOD", "tone": "good", "note": ""}
+    return {"word": "RAW", "tone": "warn", "note": "green, looks unripe"} if c["raw"] > c["ripe"] else {"word": "RIPE", "tone": "good", "note": ""}
